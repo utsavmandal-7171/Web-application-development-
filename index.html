@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Clash — Would You Rather Generator for Club Orientations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle celebration confetti layer -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Toast feedback notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">VS</div>
+        <div class="brand-text">
+          <h1 class="brand-title">Campus Clash</h1>
+          <p class="brand-subtitle">Club Orientation &bull; Would You Rather Generator</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-open-custom" class="pill-btn" type="button" title="Add custom campus questions">
+          <span aria-hidden="true">＋</span>
+          <span class="btn-label">Add Question</span>
+        </button>
+
+        <button id="btn-open-deck" class="pill-btn" type="button" title="Open saved orientation deck">
+          <span aria-hidden="true">🗂️</span>
+          <span class="btn-label">Deck</span>
+          <span id="deck-count-badge" class="count-pill">0</span>
+        </button>
+
+        <button id="btn-presenter" class="pill-btn pill-btn--accent" type="button" title="Full-screen projector mode (F)">
+          <span aria-hidden="true">🖥️</span>
+          <span class="btn-label">Present</span>
+        </button>
+
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="Toggle sound effects" title="Sound effects on">
+          🔊
+        </button>
+
+        <button id="btn-theme" class="icon-btn" type="button" aria-label="Toggle dark mode" title="Switch Light / Lecture Hall Dark">
+          🌙
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Filter & Orientation Setup Ribbon -->
+    <section class="controls-panel" aria-label="Generator filters and orientation controls">
+      <div class="controls-row controls-row--top">
+        <div class="control-group">
+          <label for="club-preset" class="control-label">Club Vibe</label>
+          <div class="select-wrap">
+            <select id="club-preset" class="styled-select"></select>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Heat Level</span>
+          <div id="intensity-group" class="segmented" role="group" aria-label="Filter by question heat level"></div>
+        </div>
+
+        <div class="control-group">
+          <span class="control-label">Voting Mode</span>
+          <div class="segmented" role="group" aria-label="Switch between solo click and live room poll">
+            <button class="seg-btn active" type="button" data-poll-mode="room" title="Count hands raised for Left vs Right side of the room">
+              Room Poll
+            </button>
+            <button class="seg-btn" type="button" data-poll-mode="solo" title="Tap to reveal your pick">
+              Solo Pick
+            </button>
+          </div>
+        </div>
+
+        <div class="control-group timer-widget" aria-label="Discussion countdown timer">
+          <span class="control-label">Round Timer</span>
+          <div class="timer-controls">
+            <span id="timer-display" class="timer-display">0:30</span>
+            <button id="btn-timer-toggle" class="mini-btn mini-btn--primary" type="button" title="Start or pause timer (T)">
+              Start
+            </button>
+            <button id="btn-timer-reset" class="mini-btn" type="button" title="Reset timer">↺</button>
+            <select id="timer-duration" class="mini-select" aria-label="Select timer length">
+              <option value="15">15s</option>
+              <option value="30" selected>30s</option>
+              <option value="45">45s</option>
+              <option value="60">60s</option>
+              <option value="90">90s</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="category-chips" class="chip-row" role="group" aria-label="Question categories"></div>
+    </section>
+
+    <!-- Main Interactive Stage -->
+    <section id="stage" class="stage" aria-label="Active Would You Rather question">
+      <!-- Timer progress bar inside stage (prominent in presenter mode too) -->
+      <div class="timer-bar-track" aria-hidden="true">
+        <div id="timer-bar-fill" class="timer-bar-fill"></div>
+      </div>
+
+      <!-- Stage Header Meta -->
+      <div class="stage-meta">
+        <div class="stage-badges">
+          <span id="badge-mode" class="tag tag--mode" hidden>DECK PLAY</span>
+          <span id="badge-category" class="tag tag--cat">📚 Classes &amp; Exams</span>
+          <span id="badge-intensity" class="tag tag--heat">Debate Fuel</span>
+          <span id="badge-custom" class="tag tag--custom" hidden>Custom</span>
+          <span id="badge-remix" class="tag tag--remix" hidden>Remixed</span>
+        </div>
+
+        <div class="stage-status">
+          <span id="deck-progress" class="mono-stat">1 / 70</span>
+          <button id="btn-save-star" class="star-btn" type="button" aria-label="Save question to orientation deck" title="Save to deck (S)">
+            <span id="star-icon">☆</span>
+            <span id="star-text" class="star-label">Save</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="stage-prompt-lead">
+        <span class="prompt-eyebrow">WOULD YOU RATHER...</span>
+      </div>
+
+      <!-- VS Cards Grid -->
+      <div class="arena">
+        <!-- Option A Card -->
+        <article class="choice-card choice-card--a" id="card-a" tabindex="0" role="button" aria-label="Vote for Option A">
+          <div class="choice-top">
+            <span class="choice-letter">A</span>
+            <span class="choice-percent mono-stat" id="percent-a">0%</span>
+          </div>
+          <p class="choice-text" id="text-a">Loading question...</p>
+          <div class="choice-footer">
+            <div class="vote-stepper" data-stop-card-click>
+              <button class="step-btn" id="minus-a" type="button" aria-label="Remove one vote for A">−</button>
+              <span class="vote-count mono-stat" id="count-a">0</span>
+              <button class="step-btn step-btn--plus" id="plus-a" type="button" aria-label="Add one vote for A">+</button>
+            </div>
+            <span class="vote-hint" id="hint-a">Tap or press A</span>
+          </div>
+          <div class="choice-fill" id="fill-a" aria-hidden="true"></div>
+        </article>
+
+        <!-- Center VS Badge -->
+        <div class="vs-medallion" aria-hidden="true">
+          <span>VS</span>
+        </div>
+
+        <!-- Option B Card -->
+        <article class="choice-card choice-card--b" id="card-b" tabindex="0" role="button" aria-label="Vote for Option B">
+          <div class="choice-top">
+            <span class="choice-letter">B</span>
+            <span class="choice-percent mono-stat" id="percent-b">0%</span>
+          </div>
+          <p class="choice-text" id="text-b">Loading question...</p>
+          <div class="choice-footer">
+            <div class="vote-stepper" data-stop-card-click>
+              <button class="step-btn" id="minus-b" type="button" aria-label="Remove one vote for B">−</button>
+              <span class="vote-count mono-stat" id="count-b">0</span>
+              <button class="step-btn step-btn--plus" id="plus-b" type="button" aria-label="Add one vote for B">+</button>
+            </div>
+            <span class="vote-hint" id="hint-b">Tap or press B</span>
+          </div>
+          <div class="choice-fill" id="fill-b" aria-hidden="true"></div>
+        </article>
+      </div>
+
+      <!-- Animated Tug-of-War Poll Bar -->
+      <div class="poll-meter-wrap" id="poll-meter-wrap">
+        <div class="poll-meter-labels">
+          <span id="poll-summary-a" class="mono-stat label-a">Option A: 0</span>
+          <span id="poll-total" class="mono-stat label-total">0 votes &bull; Click a side to poll the room</span>
+          <span id="poll-summary-b" class="mono-stat label-b">Option B: 0</span>
+        </div>
+        <div class="poll-meter" aria-hidden="true">
+          <div class="poll-seg poll-seg--a" id="meter-a" style="width: 50%"></div>
+          <div class="poll-seg poll-seg--b" id="meter-b" style="width: 50%"></div>
+        </div>
+      </div>
+
+      <!-- Host Follow-up Spark -->
+      <div class="followup-box" id="followup-box">
+        <span class="followup-badge">💬 Host Spark</span>
+        <p id="followup-text" class="followup-text"></p>
+      </div>
+
+      <!-- Stage Action Dock -->
+      <div class="action-dock">
+        <button id="btn-prev" class="dock-btn" type="button" title="Previous question (Z)">
+          ← Back
+        </button>
+
+        <button id="btn-reset-votes" class="dock-btn" type="button" title="Reset poll counts (R)">
+          ↺ Reset Poll
+        </button>
+
+        <button id="btn-remix" class="dock-btn dock-btn--remix" type="button" title="Generate a wild mashup prompt">
+          🎲 Remix
+        </button>
+
+        <button id="btn-copy" class="dock-btn" type="button" title="Copy question for Discord/slides">
+          📋 Copy
+        </button>
+
+        <button id="btn-next" class="dock-btn dock-btn--primary" type="button" title="Next question (Space / N)">
+          Next Question →
+        </button>
+      </div>
+
+      <!-- Presenter-only floating bar enhancements -->
+      <div class="presenter-bar" aria-label="Presenter mode controls">
+        <button id="btn-p-timer" class="dock-btn" type="button">⏱ <span id="p-timer-text">0:30</span></button>
+        <button id="btn-p-exit" class="dock-btn dock-btn--exit" type="button">✕ Exit Present Mode (Esc)</button>
+      </div>
+    </section>
+
+    <!-- Bottom Quick Tip & Keyboard Shortcuts -->
+    <section class="shortcuts-strip" aria-label="Keyboard shortcuts">
+      <div class="shortcut-item"><kbd>Space</kbd> Next</div>
+      <div class="shortcut-item"><kbd>Z</kbd> Back</div>
+      <div class="shortcut-item"><kbd>A</kbd> / <kbd>B</kbd> Vote</div>
+      <div class="shortcut-item"><kbd>R</kbd> Reset Poll</div>
+      <div class="shortcut-item"><kbd>S</kbd> Save to Deck</div>
+      <div class="shortcut-item"><kbd>T</kbd> Timer</div>
+      <div class="shortcut-item"><kbd>F</kbd> Present Mode</div>
+    </section>
+
+    <!-- Quick Icebreaker Playbooks -->
+    <section class="playbooks" aria-label="Quick orientation game modes">
+      <h2 class="section-heading">Run It Like a Pro — 3 Orientation Formats</h2>
+      <div class="playbook-grid">
+        <div class="playbook-card">
+          <div class="playbook-num">01</div>
+          <h3>Split the Room</h3>
+          <p>Point Option A to the left wall and Option B to the right. Members physically walk over, then one volunteer from each side gives a 15-second defense!</p>
+        </div>
+        <div class="playbook-card">
+          <div class="playbook-num">02</div>
+          <h3>Speed-Round Circles</h3>
+          <p>Hit <strong>Start</strong> on the 30s timer. Pair everyone up for rapid-fire chats using the Host Spark follow-up, then swap partners every two questions.</p>
+        </div>
+        <div class="playbook-card">
+          <div class="playbook-num">03</div>
+          <h3>Custom Club Inside Jokes</h3>
+          <p>Star your favorites into a <strong>Deck</strong>, add 2–3 campus-specific prompts with <strong>Add Question</strong>, then click <strong>Present</strong> for projector mode.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>
+      Made for campus club orientations &bull;
+      <button id="btn-export-script" class="link-btn" type="button">Copy full deck script</button>
+      &bull;
+      <span id="pool-stat">70 prompts ready</span>
+    </p>
+  </footer>
+
+  <!-- Slide-out Orientation Deck Drawer -->
+  <div id="drawer-backdrop" class="backdrop" hidden></div>
+  <aside id="deck-drawer" class="drawer" aria-label="Saved orientation deck" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <h2>Orientation Deck</h2>
+        <p class="drawer-sub">Save prompts to build your meeting lineup.</p>
+      </div>
+      <button id="btn-close-deck" class="icon-btn" type="button" aria-label="Close deck drawer">✕</button>
+    </div>
+
+    <div class="drawer-actions">
+      <button id="btn-play-deck" class="pill-btn pill-btn--accent" type="button">
+        ▶ Play Saved Deck
+      </button>
+      <button id="btn-copy-deck" class="pill-btn" type="button">
+        📋 Copy Script
+      </button>
+      <button id="btn-clear-deck" class="pill-btn pill-btn--danger" type="button" title="Clear saved deck">
+        Clear
+      </button>
+    </div>
+
+    <div class="drawer-io">
+      <button id="btn-export-json" class="link-btn" type="button">Export JSON</button>
+      <span>&bull;</span>
+      <label class="link-btn file-label">
+        Import JSON
+        <input id="input-import-json" type="file" accept="application/json" hidden />
+      </label>
+    </div>
+
+    <div id="deck-list" class="deck-list"></div>
+  </aside>
+
+  <!-- Add / Edit Custom Question Modal -->
+  <div id="custom-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="custom-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="custom-modal-title">Add Campus Question</h2>
+          <p class="drawer-sub">Saved locally in your browser so your club deck stays ready.</p>
+        </div>
+        <button id="btn-close-custom" class="icon-btn" type="button" aria-label="Close custom question modal">✕</button>
+      </div>
+
+      <form id="custom-form" class="custom-form">
+        <div class="field">
+          <label for="input-opt-a">Option A (Blue Team)</label>
+          <textarea id="input-opt-a" rows="2" maxlength="160" required placeholder="e.g. Walk up the campus hill in flip-flops during a snowstorm"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="input-opt-b">Option B (Coral Team)</label>
+          <textarea id="input-opt-b" rows="2" maxlength="160" required placeholder="e.g. Run late through the quad while carrying three iced lattes"></textarea>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="input-cat">Category</label>
+            <select id="input-cat" class="styled-select"></select>
+          </div>
+          <div class="field">
+            <label for="input-heat">Heat Level</label>
+            <select id="input-heat" class="styled-select">
+              <option value="chill">Chill</option>
+              <option value="spicy" selected>Debate Fuel</option>
+              <option value="chaotic">Pure Chaos</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="input-followup">Host Spark / Follow-up (optional)</label>
+          <input id="input-followup" type="text" maxlength="140" placeholder="e.g. Whoever has actually done this gets a sticker!" />
+        </div>
+
+        <label class="checkbox-row">
+          <input id="input-save-to-deck" type="checkbox" checked />
+          <span>Also add straight to my Orientation Deck</span>
+        </label>
+
+        <div class="modal-footer">
+          <button id="btn-cancel-custom" class="dock-btn" type="button">Cancel</button>
+          <button class="dock-btn dock-btn--primary" type="submit">Save Question</button>
+        </div>
+      </form>
+
+      <div id="custom-list-wrap" class="custom-list-wrap" hidden>
+        <h3 class="custom-list-title">Your Custom Questions</h3>
+        <div id="custom-list" class="custom-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
